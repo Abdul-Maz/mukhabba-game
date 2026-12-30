@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>أصدقاء المخبأ 🌴</title>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f3ecd9;color:#24351f}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 90px}
+h1{font-size:34px;margin:10px 0 2px;text-align:center}
+.sub{text-align:center;color:#5b6b52;margin:0 0 14px}
+.card{background:#fffdf4;border:2px solid #e3d9b8;border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 2px 8px rgba(60,50,10,.08)}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:17px;font-size:21px;font-weight:800;cursor:pointer;margin:9px 0;font-family:inherit}
+.btn:active{transform:scale(.98)}
+.green{background:#1e6b3a;color:#fff}.gold{background:#f2b705;color:#3a2c00}.soft{background:#e9e2c8;color:#24351f}
+input,select{width:100%;padding:15px;font-size:20px;border:2px solid #cfc49a;border-radius:14px;margin:6px 0 12px;font-family:inherit;background:#fff;text-align:center}
+label{font-weight:700}
+.row{display:flex;gap:9px}.row>*{flex:1}
+.chip{padding:13px 6px;border-radius:14px;border:2px solid #cfc49a;background:#fff;font-size:18px;font-weight:700;cursor:pointer;font-family:inherit}
+.chip.on{background:#1e6b3a;color:#fff;border-color:#1e6b3a}
+#exitBtn{position:fixed;top:10px;inset-inline-start:10px;z-index:60;background:#c62828;color:#fff;border:0;border-radius:12px;padding:10px 18px;font-size:17px;font-weight:800;cursor:pointer;display:none}
+.letters{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.letter{width:44px;height:52px;border-radius:10px;background:#e9e2c8;display:flex;align-items:center;justify-content:center;font-size:27px;font-weight:900}
+.letter.got{background:#f2b705}
+#camWrap{position:relative;border-radius:20px;overflow:hidden;background:#10240f;min-height:300px}
+#cam{width:100%;height:52vh;object-fit:cover;display:block}
+#camOverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-shadow:0 2px 8px #000;padding:14px;text-align:center}
+#trend{font-size:52px;font-weight:900}
+#charBig{font-size:110px;line-height:1.1}
+.diag{font-size:14px;background:#24351f;color:#d8e6c8;border-radius:12px;padding:9px 12px;margin:10px 0;direction:rtl;line-height:1.7}
+.msg{border-radius:14px;padding:13px;margin:10px 0;font-weight:700;line-height:1.7}
+.err{background:#fbe3e3;color:#7a1414}.ok{background:#e0f2df;color:#175c2a}.warn{background:#fff3cd;color:#6b5200}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.landmark{padding:14px 6px;border-radius:14px;border:2px solid #cfc49a;background:#fff;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
+.landmark.done{background:#e0f2df;border-color:#1e6b3a}
+.landmark.sel{background:#f2b705}
+.move{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:12px auto}
+.move button{padding:20px;font-size:26px;border-radius:14px;border:2px solid #cfc49a;background:#fff;cursor:pointer}
+#qrBox{text-align:center}#qrBox canvas{max-width:240px;width:70%;height:auto}
+.code{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;direction:ltr}
+.small{font-size:15px;color:#5b6b52;line-height:1.8}
+.hidden{display:none!important}
+.teamDot{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:middle;margin-inline-end:6px}
+</style>
+</head>
+<body>
+<button id="exitBtn">خروج ✕</button>
+<div class="wrap">
+<h1>🌴 أصدقاء المخبأ</h1>
+<p class="sub">اختباء وبحث في المزرعة — أقرب… أبعد… وحروف تفتح الكنز</p>
+<div id="app"></div>
+<p class="small" style="text-align:center">⚠️ انتبه لخطواتك، لا تركض وأنت تنظر للشاشة، وابقَ داخل حدود منطقة اللعب.</p>
+</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const CFG=window.MUKHABBA_CONFIG||{};
+const HAS_SB=!!(CFG.supabaseUrl&&CFG.supabaseAnonKey);
+const LANDMARKS=[["النخلة","🌴"],["البئر","🕳️"],["الحظيرة","🏚️"],["السور","🧱"],["كومة التبن","🌾"],["قناة الماء","💧"],["المجلس","⛺"],["الشجرة","🌳"],["صندوق الكنز","🧰"]];
+const WORDS={6:"النخلة",7:"المزرعة",8:"البستاني",9:"المزرعتنا"};
+const RIDDLES=[
+{q:"شيء له عين واحدة ولا يرى؟",o:["الإبرة","الباب","النخلة"],a:0,h:"يُستخدم في الخياطة"},
+{q:"يمشي بلا رجلين ويدخل الأذن؟",o:["الصوت","الماء","الهواء"],a:0,h:"تسمعه ولا تراه"},
+{q:"ما الشيء الذي كلما أخذت منه كبر؟",o:["الحفرة","التمر","الحبل"],a:0,h:"في الأرض"},
+{q:"له أسنان ولا يعض؟",o:["المشط","الذئب","المنشار"],a:0,h:"لشعرك"},
+{q:"شيء إذا لمسته صرخ؟",o:["الجرس","الحجر","الطين"],a:0,h:"صوته عالٍ"},
+{q:"أخضر في الأرض وأسود في السوق وأحمر في البيت؟",o:["الشاي","البطيخ","الفلفل"],a:0,h:"مشروب"},
+{q:"ما الذي يصعد ولا ينزل أبدًا؟",o:["العمر","الدخان","الطائرة"],a:0,h:"يزيد كل سنة"},
+{q:"بيت بلا أبواب ولا نوافذ؟",o:["بيت الشعر","الخيمة","العش"],a:0,h:"في القصيدة"},
+{q:"شيء تحمله ويحملك؟",o:["الحذاء","السفينة","الكرسي"],a:0,h:"في رجلك"},
+{q:"كلما زاد نقص؟",o:["العمر","المال","الماء"],a:0,h:"يفكر فيه الكبار"},
+{q:"له قلب ولا ينبض؟",o:["الخس","الحجر","التمر"],a:0,h:"خضار أخضر"},
+{q:"يسمع بلا أذن ويتكلم بلا لسان؟",o:["الهاتف","الراديو","الصدى"],a:0,h:"في جيبك"}];
+const TEAMS=[["الأزرق","#1565c0"],["الأحمر","#c62828"],["الأخضر","#2e7d32"],["الذهبي","#f2b705"]];
+let S={screen:"home",room:null,player:null,stations:[],players:[],solves:[],isHost:false,
+ camStream:null,camErr:"",gps:null,gpsErr:"",lastDist:null,trend:"",demoPos:null,diag:true,
+ selLandmark:0,riddleFor:null,hintShown:false,chestPick:[],poll:null,joinKey:localStorage.getItem("mk_join")||""};
+if(!S.joinKey){S.joinKey=Math.random().toString(36).slice(2)+Date.now();localStorage.setItem("mk_join",S.joinKey);}
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function uid(){return crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{let r=Math.random()*16|0;return(c=="x"?r:r&3|8).toString(16)})}
+function distM(a,b){const R=6371000,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lng-a.lng)*Math.PI/180;
+ const x=Math.sin(dLa/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)**2;
+ return 2*R*Math.asin(Math.sqrt(x))}
+/* ---------- طبقة البيانات ---------- */
+async function sb(path,opt={}){const r=await fetch(CFG.supabaseUrl.replace(/\/$/,"")+"/rest/v1/"+path,
+ {method:opt.method||"GET",headers:{apikey:CFG.supabaseAnonKey,Authorization:"Bearer "+CFG.supabaseAnonKey,
+ "Content-Type":"application/json",Prefer:opt.prefer||"return=representation"},body:opt.body?JSON.stringify(opt.body):undefined});
+ if(!r.ok)throw new Error("SB"+r.status);const t=await r.text();return t?JSON.parse(t):null}
+const LocalDB={read(){try{return JSON.parse(localStorage.getItem("mk_rooms")||"{}")}catch(e){return{}}},
+ write(d){localStorage.setItem("mk_rooms",JSON.stringify(d))}};
+const DB={
+ async createRoom(room,host){ if(HAS_SB&&!room.demo){await sb("rooms",{method:"POST",body:room});
+   await sb("players",{method:"POST",body:host});}
+  else{const d=LocalDB.read();d[room.code]={room,players:[host],stations:[],solves:[]};LocalDB.write(d);} },
+ async peek(code){ if(HAS_SB){const r=await sb("rooms?code=eq."+code+"&select=*");return r[0]||null}
+  const d=LocalDB.read();return d[code]?d[code].room:null; },
+ async join(code,player){ if(HAS_SB){const ex=await sb("players?room_code=eq."+code+"&join_key=eq."+player.join_key+"&select=*");
+   if(ex[0]){await sb("players?id=eq."+ex[0].id,{method:"PATCH",body:{name:player.name,team:player.team}});return{...ex[0],name:player.name,team:player.team}}
+   const r=await sb("players",{method:"POST",body:player});return r[0];}
+  const d=LocalDB.read();const g=d[code];if(!g)throw new Error("not_found");
+  let ex=g.players.find(p=>p.join_key===player.join_key);
+  if(ex){ex.name=player.name;ex.team=player.team}else{g.players.push(player);ex=player}
+  LocalDB.write(d);return ex; },
+ async state(code){ if(HAS_SB){const [room,players,stations,solves]=await Promise.all([
+   sb("rooms?code=eq."+code+"&select=*"),sb("players?room_code=eq."+code+"&select=*&order=created_at"),
+   sb("stations?room_code=eq."+code+"&select=*&order=idx"),sb("solves?room_code=eq."+code+"&select=*")]);
+  return{room:room[0],players,stations,solves};}
+  const d=LocalDB.read();return d[code]||null; },
+ async addStation(st){ if(HAS_SB&&!S.room.demo){await sb("stations",{method:"POST",body:st})}
+  else{const d=LocalDB.read();d[st.room_code].stations.push(st);LocalDB.write(d);} },
+ async patchRoom(code,patch){ if(HAS_SB&&!S.room.demo){await sb("rooms?code=eq."+code,{method:"PATCH",body:patch})}
+  else{const d=LocalDB.read();Object.assign(d[code].room,patch);LocalDB.write(d);} },
+ async solve(sv){ if(HAS_SB&&!S.room.demo){try{await sb("solves",{method:"POST",body:sv})}catch(e){}}
+  else{const d=LocalDB.read();const g=d[sv.room_code];
+   if(!g.solves.some(x=>x.station_id===sv.station_id&&x.team_key===sv.team_key))g.solves.push(sv);
+   LocalDB.write(d);} },
+ async reset(code){ if(HAS_SB&&!S.room.demo){await sb("solves?room_code=eq."+code,{method:"DELETE"});
+   await sb("stations?room_code=eq."+code,{method:"DELETE"});await this.patchRoom(code,{phase:"hide",winner:null});}
+  else{const d=LocalDB.read();d[code].solves=[];d[code].stations=[];d[code].room.phase="hide";d[code].room.winner=null;LocalDB.write(d);} }
+};
+/* ---------- الكاميرا والموقع ---------- */
+async function startCam(){try{stopCam();
+  try{S.camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false})}
+  catch(e){S.camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}
+  S.camErr="";const v=$("#cam");if(v){v.srcObject=S.camStream;v.play().catch(()=>{})}
+ }catch(e){S.camErr=e.name||"CameraError"}}
+function stopCam(){if(S.camStream){S.camStream.getTracks().forEach(t=>t.stop());S.camStream=null}}
+let gpsWatch=null;
+function startGPS(){if(gpsWatch!=null||!navigator.geolocation){if(!navigator.geolocation)S.gpsErr="NO_GPS";return}
+ gpsWatch=navigator.geolocation.watchPosition(p=>{const n={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+  if(S.gps&&n.acc>60&&S.gps.acc<25&&(Date.now()-S.gps.t)<15000)return;
+  if(S.gps){n.lat=S.gps.lat*.4+n.lat*.6;n.lng=S.gps.lng*.4+n.lng*.6}
+  n.t=Date.now();S.gps=n;S.gpsErr="";tickDiag();checkArrival();
+ },e=>{S.gpsErr=e.code===1?"PERMISSION_DENIED":"GPS_"+e.code;tickDiag()},
+ {enableHighAccuracy:true,maximumAge:3000,timeout:15000});}
+function myPos(){return S.room&&S.room.demo?S.demoPos:S.gps}
+function teamKey(){return S.room.mode==="teams"?("team:"+S.player.team):("player:"+S.player.id)}
+function mySolves(){return S.solves.filter(x=>x.team_key===teamKey())}
+function myLetters(){return mySolves().map(sv=>{const st=S.stations.find(x=>x.id===sv.station_id);return st?st.letter:""}).filter(Boolean)}
+function targetStation(){const done=new Set(mySolves().map(x=>x.station_id));
+ const open=S.stations.filter(st=>!st.is_chest&&!done.has(st.id));
+ if(open.length)return{list:open,chest:false};
+ const ch=S.stations.find(st=>st.is_chest);return{list:ch?[ch]:[],chest:true}}
+function nearest(){const p=myPos();if(!p)return null;let best=null;
+ for(const st of targetStation().list){if(st.lat==null)continue;const d=distM(p,st);
+  if(!best||d<best.d)best={st,d}}return best}
+function checkArrival(){if(S.screen!=="search"||S.riddleFor)return;const n=nearest();if(!n)return;
+ if(S.lastDist!=null){if(n.d<S.lastDist-3)S.trend="أقرب… 🔥";else if(n.d>S.lastDist+3)S.trend="أبعد… ❄️"}
+ S.lastDist=n.d;const t=$("#trend");if(t)t.textContent=S.trend||"امشِ وابحث 👀";
+ const cb=$("#charBig");if(cb)cb.textContent=n.d<=S.room.radius*2.2?n.st.character:"";
+ if(n.d<=S.room.radius)openStation(n.st);}
+/* ---------- الشاشات ---------- */
+function setExit(v){$("#exitBtn").style.display=v?"block":"none"}
+$("#exitBtn").onclick=()=>{if(confirm("تطلع من اللعبة؟ تقدمك محفوظ في الغرفة.")){stopPoll();stopCam();
+ S.room=null;S.player=null;S.screen="home";setExit(false);render()}};
+function diagHTML(){if(!S.diag)return"";const n=S.room?nearest():null;
+ return `<div class="diag">📷 الكاميرا: ${S.camStream?"تعمل ✅":(S.camErr?("محجوبة ("+esc(S.camErr)+")"):"ما فتحت بعد")}
+ • 📍 GPS: ${S.gps?("دقة ±"+Math.round(S.gps.acc)+"م"):(S.gpsErr?esc(S.gpsErr):"ينتظر…")}
+ ${n?("• أقرب محطة: "+Math.round(n.d)+"م"):""}
+ <button onclick="S.diag=false;render()" style="float:left">إخفاء</button></div>`}
+function tickDiag(){const d=$("#diagBox");if(d)d.innerHTML=diagHTML()}
+function lettersHTML(){const got=myLetters();const total=S.room?S.room.station_count:0;
+ let h='<div class="letters">';for(let i=0;i<total;i++)h+=`<div class="letter ${got[i]?"got":""}">${got[i]||"؟"}</div>`;
+ return h+"</div>"}
+function render(){const a=$("#app");
+ if(S.screen==="home")return renderHome(a);
+ if(S.screen==="hide")return renderHide(a);
+ if(S.screen==="lobby")return renderLobby(a);
+ if(S.screen==="search")return renderSearch(a);
+ if(S.screen==="win")return renderWin(a);}
+function renderHome(a){const hashRoom=(location.hash.match(/room=([A-Z0-9]{4})/i)||[])[1]||"";
+ a.innerHTML=`<div class="card"><label>اسمك</label><input id="name" placeholder="مثال: عبدالله" value="${esc(localStorage.getItem("mk_name")||"")}">
+ <button class="btn green" onclick="showCreate()">🌴 أنا المنظّم — افتح غرفة</button>
+ <hr><label>رمز الغرفة</label><input id="code" placeholder="XXXX" maxlength="4" style="direction:ltr;text-transform:uppercase" value="${esc(hashRoom.toUpperCase())}">
+ <div id="joinExtra"></div>
+ <button class="btn gold" onclick="doJoin()">🚀 ادخل اللعبة</button>
+ <div id="homeMsg"></div>
+ ${HAS_SB?"":'<div class="msg warn">وضع محلي: ما فيه Supabase مضبوط في config.js، فالغرف تشتغل على هذا الجهاز فقط للتجربة.</div>'}
+ </div>`;}
+let createCfg={mode:"teams",count:6,radius:15,demo:false};
+function showCreate(){const a=$("#app");
+ a.innerHTML=`<div class="card"><label>اسمك (المنظّم)</label>
+ <input id="name" value="${esc(localStorage.getItem("mk_name")||"")}" placeholder="مثال: عبدالله">
+ <label>نمط اللعب</label><div class="row">
+ <button class="chip ${createCfg.mode==="teams"?"on":""}" onclick="createCfg.mode='teams';showCreate()">👥 فرق</button>
+ <button class="chip ${createCfg.mode==="solo"?"on":""}" onclick="createCfg.mode='solo';showCreate()">🧍 فردي</button></div>
+ <label>عدد المحطات</label><div class="row">${[6,7,8,9].map(n=>`<button class="chip ${createCfg.count===n?"on":""}" onclick="createCfg.count=${n};showCreate()">${n}</button>`).join("")}</div>
+ <label>نطاق الوصول للمحطة</label><div class="row">${[5,10,15,25].map(n=>`<button class="chip ${createCfg.radius===n?"on":""}" onclick="createCfg.radius=${n};showCreate()">${n}م</button>`).join("")}</div>
+ <label>نوع الغرفة</label><div class="row">
+ <button class="chip ${!createCfg.demo?"on":""}" onclick="createCfg.demo=false;showCreate()">🌴 حقيقية — كاميرا ومشي</button>
+ <button class="chip ${createCfg.demo?"on":""}" onclick="createCfg.demo=true;showCreate()">🧪 تجريبية — أزرار حركة</button></div>
+ <button class="btn green" onclick="doCreate()">افتح الغرفة</button>
+ <button class="btn soft" onclick="S.screen='home';render()">رجوع</button><div id="homeMsg"></div></div>`;}
+function msg(id,txt,cls){const e=$(id);if(e)e.innerHTML=`<div class="msg ${cls||"err"}">${txt}</div>`}
+async function doCreate(){const name=($("#name").value||"المنظّم").trim();localStorage.setItem("mk_name",name);
+ const code=Array.from({length:4},()=>"ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.random()*31|0]).join("");
+ const room={code,mode:createCfg.mode,station_count:createCfg.count,radius:createCfg.radius,
+  demo:createCfg.demo,phase:"hide",word:WORDS[createCfg.count],winner:null};
+ const host={id:uid(),room_code:code,name,team:0,join_key:S.joinKey,is_host:true};
+ try{await DB.createRoom(room,host)}catch(e){msg("#homeMsg","ما قدرنا نفتح الغرفة، حاول مرة ثانية.");return}
+ S.room=room;S.player=host;S.isHost=true;S.stations=[];S.players=[host];S.solves=[];
+ S.demoPos={lat:24.73,lng:46.67,acc:5};setExit(true);S.screen="hide";render();startPoll();
+ if(!room.demo){startCam();startGPS()}}
+async function doJoin(){const name=($("#name").value||"لاعب").trim();localStorage.setItem("mk_name",name);
+ const code=($("#code").value||"").trim().toUpperCase();if(code.length!==4){msg("#homeMsg","اكتب رمز الغرفة (4 حروف)");return}
+ let room;try{room=await DB.peek(code)}catch(e){msg("#homeMsg","ما وصلنا رد، حاول مرة ثانية.");return}
+ if(!room){msg("#homeMsg","ما لقينا غرفة بهذا الرمز — تأكد أن المنظّم أنشأ الغرفة من نفس رابط الموقع.");return}
+ let team=0;
+ if(room.mode==="teams"){const ex=$("#joinExtra");
+  if(!ex.dataset.team){ex.innerHTML="<label>اختر فريقك</label><div class='row'>"+
+   TEAMS.map((t,i)=>`<button class="chip" onclick="document.querySelector('#joinExtra').dataset.team=${i};doJoin()"><span class="teamDot" style="background:${t[1]}"></span>${t[0]}</button>`).join("")+"</div>";
+   msg("#homeMsg","اختر فريقك فوق 👆","warn");return}
+  team=+ex.dataset.team;}
+ const player={id:uid(),room_code:code,name,team,join_key:S.joinKey,is_host:false};
+ try{S.player=await DB.join(code,player)}catch(e){msg("#homeMsg","ما قدرنا ندخّلك، حاول مرة ثانية.");return}
+ S.room=room;S.isHost=false;S.demoPos={lat:24.73,lng:46.67,acc:5};setExit(true);
+ await refresh();S.screen=room.phase==="playing"?"search":(room.phase==="finished"?"win":"lobby");
+ render();startPoll();if(!room.demo){startCam();startGPS()}}
+async function refresh(){if(!S.room)return;try{const st=await DB.state(S.room.code);if(!st||!st.room)return;
+ S.room=st.room;S.players=st.players;S.stations=st.stations;S.solves=st.solves;
+ if(S.room.phase==="playing"&&S.screen==="lobby"){S.screen="search";render()}
+ else if(S.room.phase==="finished"&&S.screen!=="win"){S.screen="win";render()}
+ else if(S.screen==="lobby"||S.screen==="hide")render();
+ else if(S.screen==="search"&&!S.riddleFor){const l=$("#lettersBox");if(l)l.innerHTML=lettersHTML();tickDiag()}
+}catch(e){}}
+function startPoll(){stopPoll();S.poll=setInterval(refresh,2500)}
+function stopPoll(){if(S.poll)clearInterval(S.poll);S.poll=null}
+function qrHTML(){return `<div id="qrBox"><div class="code">${S.room.code}</div><div id="qr"></div>
+ <p class="small">صديقك يمسح QR بكاميرا جواله ويدخل والرمز جاهز، أو يفتح نفس رابط الموقع ويدخل الرمز.</p></div>`}
+function drawQR(){const el=$("#qr");if(!el)return;const url=location.origin+location.pathname+"#room="+S.room.code;
+ el.innerHTML="";if(window.QRCode){QRCode.toCanvas(url,{width:240,margin:1},(e,c)=>{if(!e)el.appendChild(c);else el.textContent=url})}
+ else el.textContent=url;}
+function playersHTML(){return S.players.map(p=>`<div>${p.is_host?"👑":"👤"} ${esc(p.name)}${S.room.mode==="teams"?` — <span class="teamDot" style="background:${TEAMS[p.team][1]}"></span>${TEAMS[p.team][0]}`:""}</div>`).join("")}
+function renderLobby(a){a.innerHTML=`<div class="card"><h2 style="text-align:center">بانتظار المنظّم يخفي المحطات… 🌴</h2>
+ ${qrHTML()}<div class="card">${playersHTML()}</div></div>`;drawQR()}
+function renderHide(a){const hidden=S.stations.length,total=S.room.station_count+1;
+ const sel=LANDMARKS[Math.min(S.selLandmark,LANDMARKS.length-1)];
+ a.innerHTML=`<div class="card"><h2 style="text-align:center">اخفِ المحطات (${hidden}/${total})</h2>${qrHTML()}
+ <div class="card">${playersHTML()}</div>
+ <div id="camWrap"><video id="cam" playsinline muted></video>
+ <div id="camOverlay"><div style="font-size:70px">${sel[1]}</div><div style="font-size:26px;font-weight:900">${hidden>=S.room.station_count?"صندوق الكنز":"شخصية "+sel[0]}</div>
+ ${S.camErr?`<div>الكاميرا محجوبة (${esc(S.camErr)}) — اسمح بها من إعدادات المتصفح ثم حدّث الصفحة</div>`:""}</div></div>
+ <div id="diagBox">${diagHTML()}</div>
+ <div class="grid" style="margin:12px 0">${LANDMARKS.slice(0,8).map((l,i)=>{
+  const done=S.stations.some(s=>s.landmark===l[0]&&!s.is_chest);
+  return `<button class="landmark ${done?"done":""} ${S.selLandmark===i?"sel":""}" onclick="S.selLandmark=${i};render()">${done?"✅":l[1]} ${l[0]}</button>`}).join("")}</div>
+ ${hidden<total?`<button class="btn gold" onclick="hideHere()">اخفِ هنا ${sel[1]} ${hidden>=S.room.station_count?"صندوق الكنز":sel[0]}</button>
+ <button class="btn soft" onclick="hideHere(true)">📍 سجّل المكان بدون GPS</button>`:
+ `<button class="btn green" onclick="startGame()">🚀 ابدأ اللعبة</button>`}
+ <div id="hideMsg"></div></div>`;
+ drawQR();if(S.camStream){const v=$("#cam");v.srcObject=S.camStream;v.play().catch(()=>{})}
+ else if(!S.room.demo&&!S.camErr)startCam();}
+async function hideHere(noGPS){const isChest=S.stations.length>=S.room.station_count;
+ const lm=isChest?LANDMARKS[8]:LANDMARKS[S.selLandmark];
+ let pos=null;
+ if(S.room.demo){pos={lat:24.73+(Math.random()-.5)*.004,lng:46.67+(Math.random()-.5)*.004}}
+ else if(!noGPS){if(!S.gps){msg("#hideMsg","الموقع ما وصل بعد — انتظر ثواني أو سجّل بدون GPS.","warn");startGPS();return}pos=S.gps}
+ const idx=S.stations.length;
+ const word=S.room.word;const letters=[...word];
+ const st={id:uid(),room_code:S.room.code,idx,landmark:lm[0],character:lm[1],
+  lat:pos?pos.lat:null,lng:pos?pos.lng:null,is_chest:isChest,
+  letter:isChest?"":letters[(idx*3+1)%letters.length],riddle:RIDDLES[idx%RIDDLES.length]};
+ // توزيع حروف بلا تكرار: أعد حساب الحرف حسب ترتيب المحطات غير الكنز
+ if(!isChest){const used=S.stations.filter(s=>!s.is_chest).map(s=>s.letter);
+  st.letter=letters.find(l=>{const need=letters.filter(x=>x===l).length;
+   return used.filter(x=>x===l).length<need})||letters[0];}
+ try{await DB.addStation(st)}catch(e){msg("#hideMsg","ما انحفظت المحطة، حاول مرة ثانية.");return}
+ S.stations.push(st);S.selLandmark=Math.min(S.selLandmark+1,7);render();
+ msg("#hideMsg","✅ انخفت محطة "+lm[0],"ok")}
+async function startGame(){await DB.patchRoom(S.room.code,{phase:"playing"});S.room.phase="playing";
+ S.screen="search";render();if(!S.room.demo){startCam();startGPS()}}
+function renderSearch(a){const done=mySolves().length;
+ a.innerHTML=`<div class="card"><div id="lettersBox">${lettersHTML()}</div>
+ <p style="text-align:center;font-weight:800">المحطات: ${done}/${S.room.station_count}${done>=S.room.station_count?" — الحين دور صندوق الكنز 🧰":""}</p>
+ <div id="camWrap"><video id="cam" playsinline muted></video>
+ <div id="camOverlay"><div id="charBig"></div><div id="trend">${S.room.demo?"🧪 وضع تجريبي — حرّك بالأزرار":"امشِ وابحث 👀"}</div>
+ ${S.camErr&&!S.room.demo?`<div>الكاميرا محجوبة (${esc(S.camErr)})</div>
+ <button class="btn green" onclick="startCam().then(render)">افتح الكاميرا مرة ثانية</button>`:""}</div></div>
+ <div id="diagBox">${diagHTML()}</div>
+ ${S.room.demo?`<div class="move"><span></span><button onclick="moveDemo(0,1)">⬆️</button><span></span>
+ <button onclick="moveDemo(-1,0)">⬅️</button><button onclick="moveDemo(0,-1)">⬇️</button>
+ <button onclick="moveDemo(1,0)">➡️</button></div>`:
+ `<button class="btn soft" onclick="startCam();startGPS()">📷 فعّل الكاميرا والموقع</button>`}
+ <div id="searchMsg"></div></div>`;
+ if(S.camStream){const v=$("#cam");v.srcObject=S.camStream;v.play().catch(()=>{})}
+ checkArrival();}
+function moveDemo(dx,dy){S.demoPos.lat+=dy*0.00012;S.demoPos.lng+=dx*0.00012;checkArrival();tickDiag()}
+function openStation(st){if(st.is_chest)return openChest();S.riddleFor=st;S.hintShown=false;const r=st.riddle;
+ $("#app").innerHTML=`<div class="card" style="text-align:center"><div style="font-size:90px">${st.character}</div>
+ <h2>لقيت محطة ${esc(st.landmark)}!</h2><p style="font-size:23px;font-weight:800">${esc(r.q)}</p>
+ <button class="btn soft" onclick="speakRiddle()">🔊 اسمع اللغز</button>
+ ${r.o.map((o,i)=>`<button class="btn ${i===0?"green":"soft"}" onclick="answerRiddle(${i})">${esc(o)}</button>`).join("")}
+ <button class="btn gold" onclick="S.hintShown=true;openStation(S.riddleFor)">💡 تلميح</button>
+ ${S.hintShown?`<div class="msg warn">${esc(r.h)}</div>`:""}<div id="rMsg"></div></div>`;}
+function speakRiddle(){try{const r=S.riddleFor.riddle;const u=new SpeechSynthesisUtterance(r.q+" الخيارات: "+r.o.join("، "));
+ u.lang="ar-SA";speechSynthesis.speak(u)}catch(e){}}
+async function answerRiddle(i){const st=S.riddleFor;
+ if(i!==st.riddle.a){msg("#rMsg","مو هي، جرّب خيار ثاني — بدون عقوبة 😄","warn");return}
+ await DB.solve({id:uid(),room_code:S.room.code,station_id:st.id,player_id:S.player.id,team_key:teamKey()});
+ S.riddleFor=null;S.lastDist=null;await refresh();
+ $("#app").innerHTML=`<div class="card" style="text-align:center"><div style="font-size:90px">🎉</div>
+ <h2>صح! حرفك: ${esc(st.letter)}</h2>${lettersHTML()}
+ <button class="btn green" onclick="S.screen='search';render()">كمّل البحث</button></div>`;}
+function openChest(){S.riddleFor={is_chest:true};const got=myLetters();S.chestPick=[];
+ const shuffled=[...got].sort(()=>Math.random()-.5);S.chestPool=shuffled;
+ $("#app").innerHTML=`<div class="card" style="text-align:center"><div style="font-size:90px">🧰</div>
+ <h2>صندوق الكنز! رتّب الحروف لتفتح القفل</h2><div id="pickBox">${lettersHTML()}</div>
+ <div class="letters" id="pool">${shuffled.map((l,i)=>`<button class="letter" style="border:0;cursor:pointer" onclick="pickLetter(${i},'${l}')">${l}</button>`).join("")}</div>
+ <button class="btn soft" onclick="openChest()">↩️ من جديد</button><div id="rMsg"></div></div>`;}
+async function pickLetter(i,l){if(S.chestPick.length>=S.room.word.length)return;
+ S.chestPick.push(l);const btns=document.querySelectorAll("#pool .letter");
+ if(btns[i]){btns[i].disabled=true;btns[i].style.opacity=.25}
+ $("#pickBox").innerHTML='<div class="letters">'+S.chestPick.map(x=>`<div class="letter got">${x}</div>`).join("")+"</div>";
+ if(S.chestPick.length===S.room.word.length){
+  if(S.chestPick.join("")===S.room.word){const winner=S.room.mode==="teams"?("فريق "+TEAMS[S.player.team][0]):S.player.name;
+   await DB.patchRoom(S.room.code,{phase:"finished",winner});S.room.winner=winner;S.riddleFor=null;
+   S.screen="win";render();}
+  else msg("#rMsg","الترتيب مو صح، جرّب مرة ثانية — بدون عقوبة 😄","warn");}}
+function renderWin(a){const counts={};
+ for(const sv of S.solves)counts[sv.team_key]=(counts[sv.team_key]||0)+1;
+ const rows=Object.entries(counts).sort((x,y)=>y[1]-x[1]).map(([k,v])=>{
+  const label=k.startsWith("team:")?("فريق "+TEAMS[+k.slice(5)][0]):
+   ((S.players.find(p=>p.id===k.slice(7))||{}).name||"لاعب");
+  return `<div style="font-size:20px;padding:6px">🏅 ${esc(label)} — ${v} محطة</div>`}).join("");
+ a.innerHTML=`<div class="card" style="text-align:center"><div style="font-size:100px">🏆</div>
+ <h2>الفائز: ${esc(S.room.winner||"")}</h2><p>الكلمة كانت: <b>${esc(S.room.word)}</b></p>
+ <div class="card">${rows||"—"}</div>
+ ${S.isHost?`<button class="btn green" onclick="newRound()">🔁 جولة جديدة</button>`:""}
+ <button class="btn soft" onclick="document.querySelector('#exitBtn').click()">خروج للرئيسية</button></div>`;}
+async function newRound(){await DB.reset(S.room.code);S.stations=[];S.solves=[];S.room.phase="hide";
+ S.room.winner=null;S.selLandmark=0;S.screen="hide";render()}
+render();
+</script>
+</body>
+</html>
