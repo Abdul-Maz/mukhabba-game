@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>أصدقاء المخبأ 🌴</title>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#f3ecd9;color:#24351f}
@@ -39,7 +39,10 @@ label{font-weight:700}
 .landmark.sel{background:#f2b705}
 .move{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:300px;margin:12px auto}
 .move button{padding:20px;font-size:26px;border-radius:14px;border:2px solid #cfc49a;background:#fff;cursor:pointer}
-#qrBox{text-align:center}#qrBox canvas{max-width:240px;width:70%;height:auto}
+#qrBox{text-align:center}#qr{display:flex;justify-content:center;margin:8px 0}#qr img,#qr canvas{width:220px;height:220px;background:#fff;padding:8px;border-radius:12px}
+#hideBtn{position:absolute;bottom:14px;left:14px;right:14px;width:auto;margin:0;z-index:5;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.landmark:disabled{opacity:.55;cursor:default}
+#trend{background:rgba(0,0,0,.55);border-radius:18px;padding:8px 22px}
 .code{font-size:44px;font-weight:900;letter-spacing:8px;text-align:center;direction:ltr}
 .small{font-size:15px;color:#5b6b52;line-height:1.8}
 .hidden{display:none!important}
@@ -148,8 +151,8 @@ function nearest(){const p=myPos();if(!p)return null;let best=null;
  for(const st of targetStation().list){if(st.lat==null)continue;const d=distM(p,st);
   if(!best||d<best.d)best={st,d}}return best}
 function checkArrival(){if(S.screen!=="search"||S.riddleFor)return;const n=nearest();if(!n)return;
- if(S.lastDist!=null){if(n.d<S.lastDist-3)S.trend="أقرب… 🔥";else if(n.d>S.lastDist+3)S.trend="أبعد… ❄️"}
- S.lastDist=n.d;const t=$("#trend");if(t)t.textContent=S.trend||"امشِ وابحث 👀";
+ if(S.lastDist!=null){if(n.d<S.lastDist-2)S.trend="أقرب… 🔥";else if(n.d>S.lastDist+2)S.trend="أبعد… ❄️";else if(!S.trend)S.trend="امشِ شوي… 👀"}
+ S.lastDist=n.d;const t=$("#trend");if(t)t.textContent=S.trend||"امشِ شوي وبيظهر أقرب/أبعد 👀";
  const cb=$("#charBig");if(cb)cb.textContent=n.d<=S.room.radius*2.2?n.st.character:"";
  if(n.d<=S.room.radius)openStation(n.st);}
 /* ---------- الشاشات ---------- */
@@ -231,30 +234,31 @@ function stopPoll(){if(S.poll)clearInterval(S.poll);S.poll=null}
 function qrHTML(){return `<div id="qrBox"><div class="code">${S.room.code}</div><div id="qr"></div>
  <p class="small">صديقك يمسح QR بكاميرا جواله ويدخل والرمز جاهز، أو يفتح نفس رابط الموقع ويدخل الرمز.</p></div>`}
 function drawQR(){const el=$("#qr");if(!el)return;const url=location.origin+location.pathname+"#room="+S.room.code;
- el.innerHTML="";if(window.QRCode){QRCode.toCanvas(url,{width:240,margin:1},(e,c)=>{if(!e)el.appendChild(c);else el.textContent=url})}
- else el.textContent=url;}
+ el.innerHTML="";try{if(window.QRCode){new QRCode(el,{text:url,width:220,height:220,correctLevel:QRCode.CorrectLevel.M});return}}catch(e){}
+ el.innerHTML='<img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(url)+'">';}
 function playersHTML(){return S.players.map(p=>`<div>${p.is_host?"👑":"👤"} ${esc(p.name)}${S.room.mode==="teams"?` — <span class="teamDot" style="background:${TEAMS[p.team][1]}"></span>${TEAMS[p.team][0]}`:""}</div>`).join("")}
 function renderLobby(a){a.innerHTML=`<div class="card"><h2 style="text-align:center">بانتظار المنظّم يخفي المحطات… 🌴</h2>
  ${qrHTML()}<div class="card">${playersHTML()}</div></div>`;drawQR()}
 function renderHide(a){const hidden=S.stations.length,total=S.room.station_count+1;
  const sel=LANDMARKS[Math.min(S.selLandmark,LANDMARKS.length-1)];
- a.innerHTML=`<div class="card"><h2 style="text-align:center">اخفِ المحطات (${hidden}/${total})</h2>${qrHTML()}
- <div class="card">${playersHTML()}</div>
+ a.innerHTML=`<div class="card"><h2 style="text-align:center">اخفِ المحطات (${hidden}/${total})</h2>
  <div id="camWrap"><video id="cam" playsinline muted></video>
- <div id="camOverlay"><div style="font-size:70px">${sel[1]}</div><div style="font-size:26px;font-weight:900">${hidden>=S.room.station_count?"صندوق الكنز":"شخصية "+sel[0]}</div>
- ${S.camErr?`<div>الكاميرا محجوبة (${esc(S.camErr)}) — اسمح بها من إعدادات المتصفح ثم حدّث الصفحة</div>`:""}</div></div>
+ <div id="camOverlay" style="justify-content:flex-start;padding-top:26px"><div style="font-size:64px">${sel[1]}</div><div style="font-size:26px;font-weight:900">${hidden>=S.room.station_count?"صندوق الكنز":"شخصية "+sel[0]}</div>
+ ${S.camErr?`<div>الكاميرا محجوبة (${esc(S.camErr)}) — اسمح بها من إعدادات المتصفح ثم حدّث الصفحة</div>`:""}</div>
+ ${hidden<total?`<button id="hideBtn" class="btn gold" onclick="hideHere()">📍 اخفِ هنا ${sel[1]} ${hidden>=S.room.station_count?"صندوق الكنز":sel[0]}</button>`:""}</div>
  <div id="diagBox">${diagHTML()}</div>
  <div class="grid" style="margin:12px 0">${LANDMARKS.slice(0,8).map((l,i)=>{
   const done=S.stations.some(s=>s.landmark===l[0]&&!s.is_chest);
-  return `<button class="landmark ${done?"done":""} ${S.selLandmark===i?"sel":""}" onclick="S.selLandmark=${i};render()">${done?"✅":l[1]} ${l[0]}</button>`}).join("")}</div>
- ${hidden<total?`<button class="btn gold" onclick="hideHere()">اخفِ هنا ${sel[1]} ${hidden>=S.room.station_count?"صندوق الكنز":sel[0]}</button>
- <button class="btn soft" onclick="hideHere(true)">📍 سجّل المكان بدون GPS</button>`:
+  return `<button class="landmark ${done?"done":""} ${S.selLandmark===i&&!done?"sel":""}" ${done?"disabled":""} onclick="S.selLandmark=${i};render()">${done?"✅":l[1]} ${l[0]}${done?" (انخفت)":""}</button>`}).join("")}</div>
+ ${hidden<total?`<button class="btn soft" onclick="hideHere(true)">📍 سجّل المكان بدون GPS</button>`:
  `<button class="btn green" onclick="startGame()">🚀 ابدأ اللعبة</button>`}
- <div id="hideMsg"></div></div>`;
+ <div id="hideMsg"></div>${qrHTML()}<div class="card">${playersHTML()}</div></div>`;
  drawQR();if(S.camStream){const v=$("#cam");v.srcObject=S.camStream;v.play().catch(()=>{})}
  else if(!S.room.demo&&!S.camErr)startCam();}
 async function hideHere(noGPS){const isChest=S.stations.length>=S.room.station_count;
  const lm=isChest?LANDMARKS[8]:LANDMARKS[S.selLandmark];
+ if(!isChest&&S.stations.some(s=>s.landmark===lm[0]&&!s.is_chest)){msg("#hideMsg","محطة "+lm[0]+" انخفت خلاص، اختر معلم ثاني.","warn");return}
+ if(isChest&&S.stations.some(s=>s.is_chest))return;
  let pos=null;
  if(S.room.demo){pos={lat:24.73+(Math.random()-.5)*.004,lng:46.67+(Math.random()-.5)*.004}}
  else if(!noGPS){if(!S.gps){msg("#hideMsg","الموقع ما وصل بعد — انتظر ثواني أو سجّل بدون GPS.","warn");startGPS();return}pos=S.gps}
@@ -268,7 +272,7 @@ async function hideHere(noGPS){const isChest=S.stations.length>=S.room.station_c
   st.letter=letters.find(l=>{const need=letters.filter(x=>x===l).length;
    return used.filter(x=>x===l).length<need})||letters[0];}
  try{await DB.addStation(st)}catch(e){msg("#hideMsg","ما انحفظت المحطة، حاول مرة ثانية.");return}
- S.stations.push(st);S.selLandmark=Math.min(S.selLandmark+1,7);render();
+ S.stations.push(st);const nxt=LANDMARKS.slice(0,8).findIndex(l=>!S.stations.some(s=>s.landmark===l[0]&&!s.is_chest));S.selLandmark=nxt<0?7:nxt;render();
  msg("#hideMsg","✅ انخفت محطة "+lm[0],"ok")}
 async function startGame(){await DB.patchRoom(S.room.code,{phase:"playing"});S.room.phase="playing";
  S.screen="search";render();if(!S.room.demo){startCam();startGPS()}}
