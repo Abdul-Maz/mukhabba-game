@@ -130,6 +130,10 @@ async function startCam(){try{stopCam();
   catch(e){S.camStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}
   S.camErr="";const v=$("#cam");if(v){v.srcObject=S.camStream;v.play().catch(()=>{})}
  }catch(e){S.camErr=e.name||"CameraError"}}
+function attachCam(){const v=$("#cam");if(!v)return;
+ const live=S.camStream&&S.camStream.getVideoTracks().some(t=>t.readyState==="live");
+ if(!live){if(!S.room||!S.room.demo)startCam();return}
+ if(v.srcObject!==S.camStream)v.srcObject=S.camStream;v.play().catch(()=>{})}
 function stopCam(){if(S.camStream){S.camStream.getTracks().forEach(t=>t.stop());S.camStream=null}}
 let gpsWatch=null;
 function startGPS(){if(gpsWatch!=null||!navigator.geolocation){if(!navigator.geolocation)S.gpsErr="NO_GPS";return}
@@ -226,7 +230,8 @@ async function refresh(){if(!S.room)return;try{const st=await DB.state(S.room.co
  S.room=st.room;S.players=st.players;S.stations=st.stations;S.solves=st.solves;
  if(S.room.phase==="playing"&&S.screen==="lobby"){S.screen="search";render()}
  else if(S.room.phase==="finished"&&S.screen!=="win"){S.screen="win";render()}
- else if(S.screen==="lobby"||S.screen==="hide")render();
+ else if(S.screen==="lobby")render();
+ else if(S.screen==="hide"){const pb=$("#playersBox");if(pb)pb.innerHTML=playersHTML();attachCam();tickDiag()}
  else if(S.screen==="search"&&!S.riddleFor){const l=$("#lettersBox");if(l)l.innerHTML=lettersHTML();tickDiag()}
 }catch(e){}}
 function startPoll(){stopPoll();S.poll=setInterval(refresh,2500)}
@@ -241,20 +246,31 @@ function renderLobby(a){a.innerHTML=`<div class="card"><h2 style="text-align:cen
  ${qrHTML()}<div class="card">${playersHTML()}</div></div>`;drawQR()}
 function renderHide(a){const hidden=S.stations.length,total=S.room.station_count+1;
  const sel=LANDMARKS[Math.min(S.selLandmark,LANDMARKS.length-1)];
- a.innerHTML=`<div class="card"><h2 style="text-align:center">اخفِ المحطات (${hidden}/${total})</h2>
+ a.innerHTML=`<div class="card"><h2 id="hideTitle" style="text-align:center">اخفِ المحطات (${hidden}/${total})</h2>
  <div id="camWrap"><video id="cam" playsinline muted></video>
- <div id="camOverlay" style="justify-content:flex-start;padding-top:26px"><div style="font-size:64px">${sel[1]}</div><div style="font-size:26px;font-weight:900">${hidden>=S.room.station_count?"صندوق الكنز":"شخصية "+sel[0]}</div>
+ <div id="camOverlay" style="justify-content:flex-start;padding-top:26px"><div id="overlayChar" style="font-size:64px">${sel[1]}</div><div id="overlayName" style="font-size:26px;font-weight:900">${hidden>=S.room.station_count?"صندوق الكنز":"شخصية "+sel[0]}</div>
  ${S.camErr?`<div>الكاميرا محجوبة (${esc(S.camErr)}) — اسمح بها من إعدادات المتصفح ثم حدّث الصفحة</div>`:""}</div>
  ${hidden<total?`<button id="hideBtn" class="btn gold" onclick="hideHere()">📍 اخفِ هنا ${sel[1]} ${hidden>=S.room.station_count?"صندوق الكنز":sel[0]}</button>`:""}</div>
  <div id="diagBox">${diagHTML()}</div>
- <div class="grid" style="margin:12px 0">${LANDMARKS.slice(0,8).map((l,i)=>{
+ <div class="grid" id="landmarkGrid" style="margin:12px 0">${LANDMARKS.slice(0,8).map((l,i)=>{
   const done=S.stations.some(s=>s.landmark===l[0]&&!s.is_chest);
-  return `<button class="landmark ${done?"done":""} ${S.selLandmark===i&&!done?"sel":""}" ${done?"disabled":""} onclick="S.selLandmark=${i};render()">${done?"✅":l[1]} ${l[0]}${done?" (انخفت)":""}</button>`}).join("")}</div>
+  return `<button class="landmark ${done?"done":""} ${S.selLandmark===i&&!done?"sel":""}" ${done?"disabled":""} onclick="selectLandmark(${i})">${done?"✅":l[1]} ${l[0]}${done?" (انخفت)":""}</button>`}).join("")}</div>
  ${hidden<total?`<button class="btn soft" onclick="hideHere(true)">📍 سجّل المكان بدون GPS</button>`:
  `<button class="btn green" onclick="startGame()">🚀 ابدأ اللعبة</button>`}
- <div id="hideMsg"></div>${qrHTML()}<div class="card">${playersHTML()}</div></div>`;
- drawQR();if(S.camStream){const v=$("#cam");v.srcObject=S.camStream;v.play().catch(()=>{})}
- else if(!S.room.demo&&!S.camErr)startCam();}
+ <div id="hideMsg"></div>${qrHTML()}<div class="card" id="playersBox">${playersHTML()}</div></div>`;
+ drawQR();if(S.camStream)attachCam();else if(!S.room.demo&&!S.camErr)startCam();}
+function landmarkGridHTML(){return LANDMARKS.slice(0,8).map((l,i)=>{
+  const done=S.stations.some(s=>s.landmark===l[0]&&!s.is_chest);
+  return `<button class="landmark ${done?"done":""} ${S.selLandmark===i&&!done?"sel":""}" ${done?"disabled":""} onclick="selectLandmark(${i})">${done?"✅":l[1]} ${l[0]}${done?" (انخفت)":""}</button>`}).join("")}
+function refreshHideUI(){const hidden=S.stations.length,total=S.room.station_count+1;
+ const isChest=hidden>=S.room.station_count,sel=isChest?LANDMARKS[8]:LANDMARKS[S.selLandmark];
+ const t=$("#hideTitle");if(t)t.textContent="اخفِ المحطات ("+hidden+"/"+total+")";
+ const g=$("#landmarkGrid");if(g)g.innerHTML=landmarkGridHTML();
+ const c=$("#overlayChar");if(c)c.textContent=sel[1];
+ const n=$("#overlayName");if(n)n.textContent=isChest?"صندوق الكنز":"شخصية "+sel[0];
+ const b=$("#hideBtn");if(b)b.textContent="📍 اخفِ هنا "+sel[1]+" "+(isChest?"صندوق الكنز":sel[0]);
+ attachCam();tickDiag()}
+function selectLandmark(i){S.selLandmark=i;refreshHideUI()}
 async function hideHere(noGPS){const isChest=S.stations.length>=S.room.station_count;
  const lm=isChest?LANDMARKS[8]:LANDMARKS[S.selLandmark];
  if(!isChest&&S.stations.some(s=>s.landmark===lm[0]&&!s.is_chest)){msg("#hideMsg","محطة "+lm[0]+" انخفت خلاص، اختر معلم ثاني.","warn");return}
@@ -272,7 +288,8 @@ async function hideHere(noGPS){const isChest=S.stations.length>=S.room.station_c
   st.letter=letters.find(l=>{const need=letters.filter(x=>x===l).length;
    return used.filter(x=>x===l).length<need})||letters[0];}
  try{await DB.addStation(st)}catch(e){msg("#hideMsg","ما انحفظت المحطة، حاول مرة ثانية.");return}
- S.stations.push(st);const nxt=LANDMARKS.slice(0,8).findIndex(l=>!S.stations.some(s=>s.landmark===l[0]&&!s.is_chest));S.selLandmark=nxt<0?7:nxt;render();
+ S.stations.push(st);const nxt=LANDMARKS.slice(0,8).findIndex(l=>!S.stations.some(s=>s.landmark===l[0]&&!s.is_chest));S.selLandmark=nxt<0?7:nxt;
+ if(S.stations.length>=S.room.station_count+1)render();else refreshHideUI();
  msg("#hideMsg","✅ انخفت محطة "+lm[0],"ok")}
 async function startGame(){await DB.patchRoom(S.room.code,{phase:"playing"});S.room.phase="playing";
  S.screen="search";render();if(!S.room.demo){startCam();startGPS()}}
@@ -289,8 +306,7 @@ function renderSearch(a){const done=mySolves().length;
  <button onclick="moveDemo(1,0)">➡️</button></div>`:
  `<button class="btn soft" onclick="startCam();startGPS()">📷 فعّل الكاميرا والموقع</button>`}
  <div id="searchMsg"></div></div>`;
- if(S.camStream){const v=$("#cam");v.srcObject=S.camStream;v.play().catch(()=>{})}
- checkArrival();}
+ attachCam();checkArrival();}
 function moveDemo(dx,dy){S.demoPos.lat+=dy*0.00012;S.demoPos.lng+=dx*0.00012;checkArrival();tickDiag()}
 function openStation(st){if(st.is_chest)return openChest();S.riddleFor=st;S.hintShown=false;const r=st.riddle;
  $("#app").innerHTML=`<div class="card" style="text-align:center"><div style="font-size:90px">${st.character}</div>
