@@ -195,7 +195,7 @@ function checkArrival(){if(S.screen!=="search"||S.riddleFor)return;const n=neare
  S.lastDist=n.d;const t=$("#trend");if(t&&!S.room.demo)t.textContent=(S.trend||"امشِ شوي وبيظهر أقرب/أبعد 👀")+" • "+Math.round(n.d)+"م";
  if(t&&S.room.demo)t.textContent=(S.trend||"🧪 حرّك بالأزرار")+" • "+Math.round(n.d)+"م";
  const acc=S.gps&&S.gps.acc?Math.min(S.gps.acc,12):0;
- const openR=effRadius()+Math.min(acc/2,5), nearR=openR+6;
+ const openR=effRadius()+Math.min(acc/3,3), nearR=openR;
  S.foundId=n.d<=openR?n.st.id:null;
  const cb=$("#charBig"),th=$("#tapHint");
  if(cb){cb.textContent=n.d<=nearR?n.st.character:"";
@@ -237,7 +237,7 @@ function renderHome(a){const hashRoom=(location.hash.match(/room=([A-Z0-9]{4})/i
  <div id="homeMsg"></div>
  ${HAS_SB?"":'<div class="msg warn">وضع محلي: ما فيه Supabase مضبوط في config.js، فالغرف تشتغل على هذا الجهاز فقط للتجربة.</div>'}
  </div>`;}
-let createCfg={mode:"teams",count:6,radius:15,demo:false};
+let createCfg={mode:"teams",count:6,radius:10,demo:false};
 function showCreate(){const a=$("#app");const nm=$("#name");if(nm)S.name=nm.value.trim();
  a.innerHTML=`<div class="card"><h2 style="text-align:center">🌴 غرفة جديدة${S.name?" يا "+esc(S.name):""}</h2>
  <label>نمط اللعب</label><div class="row">
@@ -336,7 +336,11 @@ async function hideHereInner(noGPS){const isChest=S.stations.length>=S.room.stat
  if(isChest&&S.stations.some(s=>s.is_chest))return;
  let pos=null;
  if(S.room.demo){const ang=S.stations.length*2.4;pos={lat:24.73+Math.sin(ang)*0.00035,lng:46.67+Math.cos(ang)*0.00035}}
- else if(!noGPS){if(!S.gps){msg("#hideMsg","الموقع ما وصل بعد — انتظر ثواني أو سجّل بدون GPS.","warn");startGPS();return}pos=S.gps}
+ else if(!noGPS){if(!S.gps){msg("#hideMsg","الموقع ما وصل بعد — انتظر ثواني أو سجّل بدون GPS.","warn");startGPS();return}
+  if(Date.now()-S.gps.t>20000){msg("#hideMsg","الموقع قديم، انتظر ثواني لين يتحدث ثم اخفِ.","warn");startGPS();return}
+  const close=S.stations.find(x=>x.lat!=null&&distM(S.gps,x)<12);
+  if(close&&!confirm("هذا المكان قريب مرة من محطة "+close.landmark+" (أقل من 12م)، وبتظهر للباحثين من نفس النقطة. تخفي هنا برضه؟"))return;
+  pos=S.gps}
  const idx=S.stations.length;
  const word=S.room.word;const letters=[...word];
  const st={id:uid(),room_code:S.room.code,idx,landmark:lm[0],character:lm[1],
