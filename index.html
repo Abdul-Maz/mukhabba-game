@@ -192,10 +192,10 @@ function checkArrival(){if(S.screen!=="search"||S.riddleFor)return;const n=neare
  if(manual)manual.innerHTML="";
  if(S.lastStationId!==n.st.id){S.lastStationId=n.st.id;S.lastDist=null;S.trend=""}
  if(S.lastDist!=null){if(n.d<S.lastDist-2)S.trend="أقرب… 🔥";else if(n.d>S.lastDist+2)S.trend="أبعد… ❄️";else if(!S.trend)S.trend="امشِ شوي… 👀"}
- S.lastDist=n.d;const t=$("#trend");if(t&&!S.room.demo)t.textContent=S.trend||"امشِ شوي وبيظهر أقرب/أبعد 👀";
+ S.lastDist=n.d;const t=$("#trend");if(t&&!S.room.demo)t.textContent=(S.trend||"امشِ شوي وبيظهر أقرب/أبعد 👀")+" • "+Math.round(n.d)+"م";
  if(t&&S.room.demo)t.textContent=(S.trend||"🧪 حرّك بالأزرار")+" • "+Math.round(n.d)+"م";
  const acc=S.gps&&S.gps.acc?Math.min(S.gps.acc,12):0;
- const openR=effRadius()+acc, nearR=Math.max(effRadius()*2.5,openR+10);
+ const openR=effRadius()+Math.min(acc/2,5), nearR=openR+6;
  S.foundId=n.d<=openR?n.st.id:null;
  const cb=$("#charBig"),th=$("#tapHint");
  if(cb){cb.textContent=n.d<=nearR?n.st.character:"";
