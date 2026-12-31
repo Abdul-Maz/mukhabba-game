@@ -46,7 +46,10 @@ hr{border:0;border-top:2px dashed rgba(255,217,138,.6);margin:16px 4px}
 #cam{width:100%;height:52vh;object-fit:cover;display:block}
 #camOverlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff7ea;text-shadow:0 2px 8px #000;padding:14px;text-align:center;z-index:3}
 #trend{font-size:56px;font-weight:900;line-height:1.15;background:rgba(43,16,53,.5);border:2px solid rgba(255,217,138,.55);border-radius:22px;padding:8px 26px;text-shadow:0 4px 0 #8a2b1d,0 12px 34px rgba(0,0,0,.55)}
-#charBig{font-size:110px;line-height:1.1;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}
+#charBig{font-size:110px;line-height:1.1;filter:drop-shadow(0 8px 12px rgba(0,0,0,.55));background:none;border:0;cursor:pointer;font-family:inherit;padding:6px 18px;border-radius:28px}
+#charBig.tap{animation:bob 1s ease-in-out infinite;background:rgba(255,217,138,.28);box-shadow:0 0 0 4px rgba(255,217,138,.85),0 0 42px rgba(255,183,77,.9)}
+@keyframes bob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-12px) scale(1.07)}}
+#tapHint{font-size:26px;font-weight:900;background:rgba(43,16,53,.65);border:2px solid rgba(255,217,138,.8);border-radius:999px;padding:6px 22px}
 #overlayChar{filter:drop-shadow(0 8px 12px rgba(0,0,0,.55))}
 #overlayName{color:#fff7ea;text-shadow:0 3px 10px #000}
 .diag{font-size:14px;background:rgba(43,16,53,.72);color:#ffe9c9;border:2px dashed rgba(255,217,138,.55);border-radius:14px;padding:9px 12px;margin:10px 0;direction:rtl;line-height:1.7}
@@ -191,8 +194,17 @@ function checkArrival(){if(S.screen!=="search"||S.riddleFor)return;const n=neare
  if(S.lastDist!=null){if(n.d<S.lastDist-2)S.trend="أقرب… 🔥";else if(n.d>S.lastDist+2)S.trend="أبعد… ❄️";else if(!S.trend)S.trend="امشِ شوي… 👀"}
  S.lastDist=n.d;const t=$("#trend");if(t&&!S.room.demo)t.textContent=S.trend||"امشِ شوي وبيظهر أقرب/أبعد 👀";
  if(t&&S.room.demo)t.textContent=(S.trend||"🧪 حرّك بالأزرار")+" • "+Math.round(n.d)+"م";
- const cb=$("#charBig");if(cb)cb.textContent=n.d<=effRadius()*2.2?n.st.character:"";
- if(n.d<=effRadius())openStation(n.st);}
+ const acc=S.gps&&S.gps.acc?Math.min(S.gps.acc,12):0;
+ const openR=effRadius()+acc, nearR=Math.max(effRadius()*2.5,openR+10);
+ S.foundId=n.d<=openR?n.st.id:null;
+ const cb=$("#charBig"),th=$("#tapHint");
+ if(cb){cb.textContent=n.d<=nearR?n.st.character:"";
+  cb.className=n.d<=openR?"tap":"";
+  cb.style.fontSize=n.d<=openR?"150px":(n.d<=nearR?"100px":"110px")}
+ if(th){th.style.display=n.d<=openR?"block":"none";
+  th.textContent=n.d<=openR?("لقيت "+n.st.landmark+"! اضغط عليه 👆"):""}
+ if(n.d<=openR&&t)t.textContent="هنا! 🎉";}
+function tapFound(){if(!S.foundId)return;openStationById(S.foundId)}
 function openStationById(id){const st=S.stations.find(x=>x.id===id);if(st)openStation(st)}
 /* ---------- الشاشات ---------- */
 function setExit(v){$("#exitBtn").style.display=v?"block":"none"}
@@ -347,7 +359,7 @@ function renderSearch(a){const done=mySolves().length;
  a.innerHTML=`<div class="card"><div id="lettersBox">${lettersHTML()}</div>
  <p id="stationCount" style="text-align:center;font-weight:800">${countHTML()}</p>
  <div id="camWrap"><video id="cam" playsinline muted></video>
- <div id="camOverlay"><div id="charBig"></div><div id="trend">${S.room.demo?"🧪 وضع تجريبي — حرّك بالأزرار":"امشِ وابحث 👀"}</div>
+ <div id="camOverlay"><button id="charBig" aria-label="الشيء المخفي" onclick="tapFound()"></button><div id="tapHint" style="display:none"></div><div id="trend">${S.room.demo?"🧪 وضع تجريبي — حرّك بالأزرار":"امشِ وابحث 👀"}</div>
  ${S.camErr&&!S.room.demo?`<div>الكاميرا محجوبة (${esc(S.camErr)})</div>
  <button class="btn green" onclick="startCam().then(attachCam)">افتح الكاميرا مرة ثانية</button>`:""}</div></div>
  <div id="diagBox">${diagHTML()}</div>
